@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Account Ledger</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f0; color: #1a1a1a; font-size: 14px; line-height: 1.5; min-height: 100vh; }
+
+  /* ── LOGIN ── */
+  #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #f5f5f0; }
+  .login-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 16px; padding: 36px 32px; width: 100%; max-width: 380px; }
+  .login-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+  .login-logo-icon { width: 40px; height: 40px; background: #1a1a1a; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .login-logo-icon svg { color: #fff; }
+  .login-logo-text { font-size: 18px; font-weight: 700; color: #1a1a1a; }
+  .login-logo-sub { font-size: 12px; color: #999; margin-top: 1px; }
+  .login-field { margin-bottom: 14px; }
+  .login-field label { display: block; font-size: 12px; font-weight: 600; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .04em; }
+  .login-field input { width: 100%; font-family: inherit; font-size: 14px; padding: 10px 12px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #1a1a1a; outline: none; transition: border-color .15s; }
+  .login-field input:focus { border-color: #1a1a1a; }
+  .login-field input.error { border-color: #f87171; background: #fff5f5; }
+  .login-err { font-size: 12px; color: #b91c1c; margin-top: 4px; display: none; }
+  .login-err.show { display: block; }
+  .login-btn { width: 100%; margin-top: 8px; padding: 11px; font-family: inherit; font-size: 14px; font-weight: 600; background: #1a1a1a; color: #fff; border: none; border-radius: 8px; cursor: pointer; transition: background .15s; }
+  .login-btn:hover { background: #333; }
+  .login-hint { margin-top: 16px; font-size: 12px; color: #bbb; text-align: center; }
+  .lock-icon { text-align: center; margin-bottom: 20px; }
+  .lock-icon svg { color: #aaa; }
+  .change-pw-link { display: block; text-align: center; margin-top: 12px; font-size: 12px; color: #888; cursor: pointer; text-decoration: underline; }
+
+  /* ── CHANGE PASSWORD MODAL ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal-box { background: #fff; border-radius: 14px; padding: 28px 28px; width: 100%; max-width: 360px; border: 1px solid #e8e8e8; }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+  .modal-close { margin-left: auto; background: none; border: none; cursor: pointer; color: #aaa; font-size: 20px; padding: 0 4px; }
+  .modal-close:hover { color: #1a1a1a; }
+
+  /* ── APP ── */
+  #app-screen { display: none; }
+  .app { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 8px; }
+  .app-title { font-size: 20px; font-weight: 600; color: #1a1a1a; display: flex; align-items: center; gap: 8px; }
+  .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .save-status { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+  .save-ok { background: #dcfce7; color: #14532d; }
+  .save-pending { background: #fef9c3; color: #713f12; }
+  .date-label { font-size: 12px; color: #888; }
+  .user-badge { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #555; background: #f5f5f0; border: 1px solid #e8e8e8; border-radius: 20px; padding: 4px 12px; }
+  .logout-btn { font-size: 12px; color: #b91c1c; background: none; border: 1px solid #fca5a5; border-radius: 20px; padding: 4px 12px; cursor: pointer; font-family: inherit; }
+  .logout-btn:hover { background: #fee2e2; }
+  .tab-row { display: flex; gap: 4px; margin-bottom: 20px; }
+  .tab { padding: 6px 18px; font-size: 13px; border-radius: 20px; border: 1px solid #ddd; background: #fff; color: #666; cursor: pointer; font-family: inherit; transition: all .15s; }
+  .tab.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; font-weight: 500; }
+  .tab:hover:not(.active) { background: #f0f0f0; }
+  .section-label { font-size: 11px; font-weight: 600; color: #999; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; }
+  .overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .ov-card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .ov-card:hover { border-color: #aaa; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .ov-card .name { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #dbeafe; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #1e40af; flex-shrink: 0; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 600; display: inline-block; }
+  .b-cr { background: #dcfce7; color: #14532d; }
+  .b-dr { background: #fee2e2; color: #7f1d1d; }
+  .ov-meta { font-size: 11px; color: #999; margin-top: 6px; }
+  .add-acc-box { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+  .add-acc-fields { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .field-group { display: flex; flex-direction: column; gap: 4px; }
+  .field-lbl { font-size: 11px; color: #888; font-weight: 500; }
+  input, select { font-family: inherit; font-size: 13px; padding: 7px 10px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #1a1a1a; outline: none; transition: border-color .15s; }
+  input:focus, select:focus { border-color: #555; }
+  button { font-family: inherit; font-size: 13px; padding: 7px 16px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #1a1a1a; cursor: pointer; transition: all .15s; font-weight: 500; }
+  button:hover { background: #f5f5f5; border-color: #aaa; }
+  button.primary { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button.primary:hover { background: #333; }
+  button.danger { color: #b91c1c; border-color: #fca5a5; }
+  button.danger:hover { background: #fee2e2; }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .s-card { background: #f9f9f7; border-radius: 8px; padding: 12px 14px; }
+  .s-card .lbl { font-size: 11px; color: #999; margin-bottom: 4px; font-weight: 500; }
+  .s-card .val { font-size: 16px; font-weight: 700; color: #1a1a1a; }
+  .val.cr { color: #15803d; }
+  .val.dr-col { color: #b91c1c; }
+  .acc-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .acc-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e8e8e8; }
+  th { text-align: left; padding: 10px 12px; color: #888; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid #e8e8e8; background: #fafafa; }
+  td { padding: 9px 12px; border-bottom: 1px solid #f0f0f0; color: #1a1a1a; }
+  tr:last-child td { border-bottom: none; }
+  tfoot tr td { background: #f9f9f7; font-weight: 600; border-top: 1px solid #e8e8e8; }
+  .cr-v { color: #15803d; font-weight: 600; }
+  .dr-v { color: #b91c1c; font-weight: 600; }
+  .del-btn { background: none; border: none; cursor: pointer; color: #ccc; padding: 3px 6px; border-radius: 4px; font-size: 16px; transition: all .15s; }
+  .del-btn:hover { color: #b91c1c; background: #fee2e2; }
+  .add-entry-box { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 16px; margin-top: 16px; }
+  .entry-fields { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+  .suggest-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .suggest-chip { font-size: 12px; padding: 4px 12px; border-radius: 20px; border: 1px dashed #ddd; color: #888; cursor: pointer; background: #fff; transition: all .15s; font-family: inherit; }
+  .suggest-chip:hover { background: #f5f5f5; color: #333; border-color: #aaa; }
+  .suggest-label { font-size: 11px; color: #aaa; }
+  .empty-state { text-align: center; padding: 2.5rem; color: #aaa; font-size: 14px; }
+  .back-btn { display: flex; align-items: center; gap: 6px; color: #666; font-size: 13px; cursor: pointer; margin-bottom: 16px; background: none; border: none; padding: 4px 0; }
+  .back-btn:hover { color: #1a1a1a; background: none; border: none; }
+  .reset-btn { font-size: 12px; color: #b91c1c; background: none; border: none; cursor: pointer; padding: 2px 8px; border-radius: 6px; font-family: inherit; }
+  .reset-btn:hover { background: #fee2e2; }
+  @media (max-width: 600px) {
+    .entry-fields { flex-direction: column; }
+    .entry-fields input, .entry-fields select, .entry-fields button { width: 100%; }
+    .add-acc-fields { flex-direction: column; }
+    .add-acc-fields input, .add-acc-fields select, .add-acc-fields button { width: 100%; }
+    .login-card { margin: 16px; padding: 28px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN SCREEN ══════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="login-logo-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </div>
+      <div>
+        <div class="login-logo-text">Account Ledger</div>
+        <div class="login-logo-sub">Admin Login</div>
+      </div>
+    </div>
+
+    <div class="lock-icon">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+
+    <div class="login-field">
+      <label>Username</label>
+      <input type="text" id="login-user" placeholder="Enter username" autocomplete="username" onkeydown="if(event.key==='Enter')doLogin()">
+      <div class="login-err" id="err-user"></div>
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="Enter password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+      <div class="login-err" id="err-pass"></div>
+    </div>
+    <div class="login-err" id="err-general" style="margin-bottom:8px; text-align:center;"></div>
+    <button class="login-btn" onclick="doLogin()">Login</button>
+    <span class="change-pw-link" onclick="openChangePw()">&#9881; Change Password / Username</span>
+    <div class="login-hint" id="login-hint"></div>
+  </div>
+</div>
+
+<!-- ══════════════ CHANGE PASSWORD MODAL ══════════════ -->
+<div class="modal-overlay" id="change-pw-modal">
+  <div class="modal-box">
+    <div class="modal-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Change Credentials
+      <button class="modal-close" onclick="closeChangePw()">&#10005;</button>
+    </div>
+    <div style="font-size:12px;color:#999;margin-bottom:16px;">Enter current password first to verify, then set new credentials.</div>
+    <div class="login-field">
+      <label>Current Password</label>
+      <input type="password" id="cp-current" placeholder="Current password">
+    </div>
+    <div class="login-field">
+      <label>New Username</label>
+      <input type="text" id="cp-newuser" placeholder="New username">
+    </div>
+    <div class="login-field">
+      <label>New Password</label>
+      <input type="password" id="cp-newpass" placeholder="New password (min 4 chars)">
+    </div>
+    <div class="login-field">
+      <label>Confirm New Password</label>
+      <input type="password" id="cp-confirm" placeholder="Repeat new password">
+    </div>
+    <div class="login-err" id="cp-err" style="margin-bottom:10px; text-align:center;"></div>
+    <button class="primary" style="width:100%;" onclick="saveCredentials()">Save New Credentials</button>
+  </div>
+</div>
+
+<!-- ══════════════ APP SCREEN ══════════════ -->
+<div id="app-screen">
+  <div class="app">
+    <div class="top-bar">
+      <div class="app-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        Account Ledger
+      </div>
+      <div class="top-right">
+        <span class="save-status save-ok" id="save-status">&#10003; Saved</span>
+        <span class="date-label" id="date-display"></span>
+        <span class="user-badge">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="logged-in-user">Admin</span>
+        </span>
+        <button class="logout-btn" onclick="doLogout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="tab-row">
+      <button class="tab active" onclick="setView('overview')">Overview</button>
+      <button class="tab" onclick="setView('ledger')">Ledger</button>
+    </div>
+
+    <div id="view-overview">
+      <div class="section-label">All Accounts</div>
+      <div class="overview-grid" id="overview-grid"></div>
+      <div class="add-acc-box">
+        <div class="section-label" style="margin-bottom:12px;">Add New Account</div>
+        <div class="add-acc-fields">
+          <div class="field-group">
+            <span class="field-lbl">Account Name</span>
+            <input id="new-acc-name" type="text" placeholder="e.g. Rahul Kumar" style="width:180px;">
+          </div>
+          <div class="field-group">
+            <span class="field-lbl">Opening Balance (Rs.)</span>
+            <input id="new-acc-bal" type="number" placeholder="0.00" step="0.01" style="width:160px;">
+          </div>
+          <div class="field-group">
+            <span class="field-lbl">Opening Type</span>
+            <select id="new-acc-type" style="width:160px;">
+              <option value="Dr">Dr — you gave them</option>
+              <option value="Cr">Cr — they gave you</option>
+            </select>
+          </div>
+          <button class="primary" onclick="addAccount()">+ Add Account</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px;">
+        <div class="section-label" style="margin-bottom:0;">Overall Summary</div>
+        <button class="reset-btn" onclick="resetAllData()">&#9888; Reset All Data</button>
+      </div>
+      <div class="summary-grid" id="global-summary" style="margin-top:10px;"></div>
+    </div>
+
+    <div id="view-ledger" style="display:none;">
+      <button class="back-btn" onclick="setView('overview')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        Back to Overview
+      </button>
+      <div class="acc-header">
+        <div class="field-group">
+          <span class="field-lbl">Account</span>
+          <select id="acc-selector" onchange="onAccChange()" style="width:200px; font-size:14px; font-weight:600;"></select>
+        </div>
+        <div class="acc-controls">
+          <div class="field-group">
+            <span class="field-lbl">From</span>
+            <input type="date" id="filter-from" onchange="render()" style="width:140px;">
+          </div>
+          <div class="field-group">
+            <span class="field-lbl">To</span>
+            <input type="date" id="filter-to" onchange="render()" style="width:140px;">
+          </div>
+          <button class="danger" onclick="deleteAccount()" style="margin-top:16px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            Delete Account
+          </button>
+        </div>
+      </div>
+      <div class="summary-grid" id="acc-summary"></div>
+      <table>
+        <colgroup><col style="width:100px"><col><col style="width:110px"><col style="width:110px"><col style="width:120px"><col style="width:36px"></colgroup>
+        <thead>
+          <tr><th>Date</th><th>Narration</th><th>Debit (Rs.)</th><th>Credit (Rs.)</th><th>Balance</th><th></th></tr>
+        </thead>
+        <tbody id="ledger-body"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">Total</td>
+            <td id="foot-dr"></td>
+            <td id="foot-cr"></td>
+            <td id="foot-bal" colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="add-entry-box">
+        <div class="section-label" style="margin-bottom:12px;">Add New Entry</div>
+        <div class="entry-fields">
+          <div class="field-group">
+            <span class="field-lbl">Date</span>
+            <input type="date" id="inp-date" style="width:140px;">
+          </div>
+          <div class="field-group">
+            <span class="field-lbl">Narration</span>
+            <input type="text" id="inp-narr" placeholder="e.g. Loan given" style="width:170px;" oninput="renderSuggestions()">
+          </div>
+          <div class="field-group">
+            <span class="field-lbl">Type</span>
+            <select id="inp-type" style="width:150px;">
+              <option value="Cr">Credit (received)</option>
+              <option value="Dr">Debit (given)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <span class="field-lbl">Amount (Rs.)</span>
+            <input type="number" id="inp-amt" placeholder="0.00" step="0.01" style="width:130px;">
+          </div>
+          <div style="padding-top:18px;">
+            <button class="primary" onclick="addEntry()">+ Add Entry</button>
+          </div>
+        </div>
+        <div class="suggest-row" id="suggestions"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY   = 'account_ledger_data_v1';
+const AUTH_KEY      = 'account_ledger_auth_v1';
+const SESSION_KEY   = 'account_ledger_session';
+const DEFAULT_USER  = 'admin';
+const DEFAULT_PASS  = 'admin123';
+
+/* ── AUTH HELPERS ── */
+function getCredentials() {
+  try {
+    const raw = localStorage.getItem(AUTH_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return { username: DEFAULT_USER, password: DEFAULT_PASS };
+}
+
+function saveCredentials(fromModal) {
+  if (!fromModal) return;
+  const current  = document.getElementById('cp-current').value;
+  const newUser  = document.getElementById('cp-newuser').value.trim();
+  const newPass  = document.getElementById('cp-newpass').value;
+  const confirm  = document.getElementById('cp-confirm').value;
+  const errEl    = document.getElementById('cp-err');
+  errEl.classList.remove('show'); errEl.textContent = '';
+
+  const creds = getCredentials();
+  if (current !== creds.password) { errEl.textContent = 'Current password is incorrect.'; errEl.classList.add('show'); return; }
+  if (!newUser) { errEl.textContent = 'Username cannot be empty.'; errEl.classList.add('show'); return; }
+  if (newPass.length < 4) { errEl.textContent = 'New password must be at least 4 characters.'; errEl.classList.add('show'); return; }
+  if (newPass !== confirm) { errEl.textContent = 'Passwords do not match.'; errEl.classList.add('show'); return; }
+
+  localStorage.setItem(AUTH_KEY, JSON.stringify({ username: newUser, password: newPass }));
+  closeChangePw();
+  alert('Credentials updated successfully! Please login again.');
+  doLogout();
+}
+
+function openChangePw() {
+  ['cp-current','cp-newuser','cp-newpass','cp-confirm'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('cp-err').classList.remove('show');
+  document.getElementById('change-pw-modal').classList.add('show');
+}
+function closeChangePw() { document.getElementById('change-pw-modal').classList.remove('show'); }
+
+function doLogin() {
+  const user  = document.getElementById('login-user').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const genEl = document.getElementById('err-general');
+  genEl.classList.remove('show'); genEl.textContent = '';
+  document.getElementById('login-user').classList.remove('error');
+  document.getElementById('login-pass').classList.remove('error');
+
+  if (!user) { document.getElementById('login-user').classList.add('error'); document.getElementById('err-user').textContent = 'Enter username'; document.getElementById('err-user').classList.add('show'); return; }
+  document.getElementById('err-user').classList.remove('show');
+
+  const creds = getCredentials();
+  if (user === creds.username && pass === creds.password) {
+    sessionStorage.setItem(SESSION_KEY, 'true');
+    showApp(user);
+  } else {
+    document.getElementById('login-user').classList.add('error');
+    document.getElementById('login-pass').classList.add('error');
+    genEl.textContent = 'Incorrect username or password.';
+    genEl.classList.add('show');
+    document.getElementById('login-pass').value = '';
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem(SESSION_KEY);
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('err-general').classList.remove('show');
+}
+
+function showApp(username) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  document.getElementById('logged-in-user').textContent = username || getCredentials().username;
+  document.getElementById('date-display').textContent = today();
+  loadData();
+  renderOverview();
+}
+
+/* ── DATA ── */
+const SUGGESTIONS = {
+  "Commission": "Cr", "Loan given": "Dr", "Loan received": "Cr",
+  "Payment received": "Cr", "Payment made": "Dr", "Interest charged": "Dr",
+  "Salary": "Cr", "Advance given": "Dr", "Advance returned": "Cr",
+  "Purchase": "Dr", "Sale": "Cr", "Rent received": "Cr", "Rent paid": "Dr"
+};
+
+let accounts = [], nextAccId = 1, nextEntryId = 1;
+let currentAccId = null, currentView = 'overview', saveTimer = null;
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      accounts    = p.accounts || [];
+      nextAccId   = p.nextAccId || (accounts.length ? Math.max(...accounts.map(a => a.id)) + 1 : 1);
+      nextEntryId = p.nextEntryId || 100;
+      if (accounts.length) currentAccId = accounts[0].id;
+    }
+  } catch(e) { accounts = []; nextAccId = 1; nextEntryId = 1; }
+}
+
+function persistData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ accounts, nextAccId, nextEntryId }));
+    showSaveStatus(true);
+  } catch(e) { showSaveStatus(false); }
+}
+
+function scheduleSave() {
+  const el = document.getElementById('save-status');
+  el.textContent = '... Saving'; el.className = 'save-status save-pending';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persistData, 400);
+}
+
+function showSaveStatus(ok) {
+  const el = document.getElementById('save-status');
+  el.textContent = ok ? '✓ Saved' : '⚠ Save failed';
+  el.className = 'save-status ' + (ok ? 'save-ok' : '');
+}
+
+function fmt(n) { return "₹" + parseFloat(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function getInitials(name) { return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2); }
+function calcBalance(acc) {
+  let bal = acc.openType === "Dr" ? -acc.openBal : acc.openBal;
+  acc.entries.forEach(e => { bal += e.type === "Cr" ? e.amt : -e.amt; });
+  return bal;
+}
+function today() { return new Date().toISOString().split('T')[0]; }
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('view-overview').style.display = v === 'overview' ? '' : 'none';
+  document.getElementById('view-ledger').style.display   = v === 'ledger'   ? '' : 'none';
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i===0&&v==='overview')||(i===1&&v==='ledger')));
+  if (v === 'ledger')   renderLedgerView();
+  if (v === 'overview') renderOverview();
+}
+
+function openAccountLedger(id) { currentAccId = id; setView('ledger'); }
+
+function renderOverview() {
+  const grid = document.getElementById('overview-grid');
+  if (!accounts.length) {
+    grid.innerHTML = '<div class="empty-state">No accounts yet. Add one below.</div>';
+  } else {
+    grid.innerHTML = accounts.map(acc => {
+      const bal = calcBalance(acc), abs = Math.abs(bal), type = bal >= 0 ? 'Cr' : 'Dr';
+      return `<div class="ov-card" onclick="openAccountLedger(${acc.id})">
+        <div class="name"><div class="avatar">${getInitials(acc.name)}</div>${acc.name}</div>
+        <span class="badge ${type==='Cr'?'b-cr':'b-dr'}">${fmt(abs)} ${type}</span>
+        <div class="ov-meta">${acc.entries.length} entr${acc.entries.length===1?'y':'ies'} &middot; ${type==='Cr'?'Receivable':'Payable'}</div>
+      </div>`;
+    }).join('');
+  }
+  let totCr = 0, totDr = 0;
+  accounts.forEach(acc => { const b = calcBalance(acc); b >= 0 ? totCr += b : totDr += Math.abs(b); });
+  const net = totCr - totDr;
+  document.getElementById('global-summary').innerHTML = `
+    <div class="s-card"><div class="lbl">Total Accounts</div><div class="val">${accounts.length}</div></div>
+    <div class="s-card"><div class="lbl">Total Receivable</div><div class="val cr">${fmt(totCr)}</div></div>
+    <div class="s-card"><div class="lbl">Total Payable</div><div class="val dr-col">${fmt(totDr)}</div></div>
+    <div class="s-card"><div class="lbl">Net Position</div><div class="val ${net>=0?'cr':'dr-col'}">${fmt(Math.abs(net))} ${net>=0?'Cr':'Dr'}</div></div>`;
+}
+
+function renderLedgerView() {
+  if (!accounts.length) { setView('overview'); return; }
+  if (!currentAccId || !accounts.find(a => a.id === currentAccId)) currentAccId = accounts[0].id;
+  document.getElementById('acc-selector').innerHTML = accounts.map(a => `<option value="${a.id}" ${a.id===currentAccId?'selected':''}>${a.name}</option>`).join('');
+  if (!document.getElementById('filter-from').value) {
+    document.getElementById('filter-from').value = new Date().getFullYear() + '-01-01';
+    document.getElementById('filter-to').value = today();
+  }
+  if (!document.getElementById('inp-date').value) document.getElementById('inp-date').value = today();
+  renderSuggestions(); render();
+}
+
+function onAccChange() { currentAccId = parseInt(document.getElementById('acc-selector').value); render(); }
+
+function render() {
+  const acc = accounts.find(a => a.id === currentAccId);
+  if (!acc) return;
+  const from = document.getElementById('filter-from').value;
+  const to   = document.getElementById('filter-to').value;
+  let bal = acc.openType === "Dr" ? -acc.openBal : acc.openBal;
+  let totalDr = 0, totalCr = 0;
+  const sorted   = [...acc.entries].sort((a, b) => a.date.localeCompare(b.date));
+  sorted.forEach(e => { if (e.date < (from||'0')) { bal += e.type==='Cr' ? e.amt : -e.amt; } });
+  const filtered = sorted.filter(e => (!from||e.date>=from) && (!to||e.date<=to));
+
+  const tbody = document.getElementById('ledger-body');
+  tbody.innerHTML = '';
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:#aaa;">No entries in this date range</td></tr>';
+  } else {
+    filtered.forEach(e => {
+      e.type==='Dr' ? (bal -= e.amt, totalDr += e.amt) : (bal += e.amt, totalCr += e.amt);
+      const abs = Math.abs(bal), tp = bal >= 0 ? 'Cr' : 'Dr';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${e.date}</td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${e.narr||''}">${e.narr||'—'}</td>
+        <td>${e.type==='Dr'?'<span class="dr-v">'+fmt(e.amt)+'</span>':'<span style="color:#aaa">—</span>'}</td>
+        <td>${e.type==='Cr'?'<span class="cr-v">'+fmt(e.amt)+'</span>':'<span style="color:#aaa">—</span>'}</td>
+        <td><span class="badge ${tp==='Cr'?'b-cr':'b-dr'}">${fmt(abs)} ${tp}</span></td>
+        <td><button class="del-btn" onclick="deleteEntry(${e.id})" title="Delete">&#128465;</button></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+  const cA = Math.abs(bal), cT = bal>=0?'Cr':'Dr';
+  document.getElementById('foot-dr').innerHTML  = totalDr>0 ? `<span class="dr-v">${fmt(totalDr)}</span>` : '—';
+  document.getElementById('foot-cr').innerHTML  = totalCr>0 ? `<span class="cr-v">${fmt(totalCr)}</span>` : '—';
+  document.getElementById('foot-bal').innerHTML = `<span class="badge ${cT==='Cr'?'b-cr':'b-dr'}">Closing: ${fmt(cA)} ${cT}</span>`;
+  document.getElementById('acc-summary').innerHTML = `
+    <div class="s-card"><div class="lbl">Opening Balance</div><div class="val ${acc.openType==='Cr'?'cr':'dr-col'}">${fmt(acc.openBal)} ${acc.openType}</div></div>
+    <div class="s-card"><div class="lbl">Total Debit</div><div class="val dr-col">${fmt(totalDr)}</div></div>
+    <div class="s-card"><div class="lbl">Total Credit</div><div class="val cr">${fmt(totalCr)}</div></div>
+    <div class="s-card"><div class="lbl">Closing Balance</div><div class="val ${cT==='Cr'?'cr':'dr-col'}">${fmt(cA)} ${cT}</div></div>`;
+}
+
+function renderSuggestions() {
+  const narr = document.getElementById('inp-narr')?.value || '';
+  const chips = Object.keys(SUGGESTIONS).filter(s => s.toLowerCase().includes(narr.toLowerCase())).slice(0,8);
+  document.getElementById('suggestions').innerHTML =
+    '<span class="suggest-label">Quick fill:</span>' +
+    chips.map(s => `<button class="suggest-chip" onclick="fillSuggestion('${s}')">${s}</button>`).join('');
+}
+
+function fillSuggestion(s) {
+  document.getElementById('inp-narr').value = s;
+  document.getElementById('inp-type').value = SUGGESTIONS[s];
+  document.getElementById('inp-amt').focus(); renderSuggestions();
+}
+
+function addEntry() {
+  const acc = accounts.find(a => a.id === currentAccId); if (!acc) return;
+  const date = document.getElementById('inp-date').value;
+  const narr = document.getElementById('inp-narr').value.trim();
+  const type = document.getElementById('inp-type').value;
+  const amt  = parseFloat(document.getElementById('inp-amt').value);
+  if (!date || !amt || amt <= 0) { alert("Please enter a valid date and amount."); return; }
+  acc.entries.push({ id: nextEntryId++, date, narr, type, amt });
+  document.getElementById('inp-narr').value = '';
+  document.getElementById('inp-amt').value  = '';
+  renderSuggestions(); render(); renderOverview(); scheduleSave();
+}
+
+function deleteEntry(id) {
+  const acc = accounts.find(a => a.id === currentAccId); if (!acc) return;
+  if (!confirm("Delete this entry?")) return;
+  acc.entries = acc.entries.filter(e => e.id !== id);
+  render(); renderOverview(); scheduleSave();
+}
+
+function addAccount() {
+  const name = document.getElementById('new-acc-name').value.trim();
+  const bal  = parseFloat(document.getElementById('new-acc-bal').value) || 0;
+  const type = document.getElementById('new-acc-type').value;
+  if (!name) { alert("Please enter an account name."); return; }
+  const a = { id: nextAccId++, name, openBal: bal, openType: type, entries: [] };
+  accounts.push(a); currentAccId = a.id;
+  document.getElementById('new-acc-name').value = '';
+  document.getElementById('new-acc-bal').value  = '';
+  renderOverview(); scheduleSave();
+}
+
+function deleteAccount() {
+  const acc = accounts.find(a => a.id === currentAccId); if (!acc) return;
+  if (!confirm(`Delete account "${acc.name}" and all entries? Cannot be undone.`)) return;
+  accounts = accounts.filter(a => a.id !== currentAccId);
+  if (accounts.length) { currentAccId = accounts[0].id; renderLedgerView(); } else { setView('overview'); }
+  renderOverview(); scheduleSave();
+}
+
+function resetAllData() {
+  if (!confirm("Delete ALL accounts and entries permanently?")) return;
+  if (!confirm("Last warning — all data will be erased. Confirm?")) return;
+  accounts = []; nextAccId = 1; nextEntryId = 1; currentAccId = null;
+  localStorage.removeItem(STORAGE_KEY); showSaveStatus(true); setView('overview');
+}
+
+/* ── BOOT ── */
+const creds = getCredentials();
+document.getElementById('login-hint').textContent = `Default: ${creds.username} / ${creds.password}`;
+
+if (sessionStorage.getItem(SESSION_KEY) === 'true') {
+  showApp();
+}
+</script>
+</body>
+</html>
